@@ -1,0 +1,31 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: booking
+      POSTGRES_PASSWORD: booking
+      POSTGRES_DB: booking
+    ports:
+      - "5432:5432"
+    volumes:
+      # Apply the schema on first boot.
+      - ../internal/adapter/postgres/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U booking"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  bookingd:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    environment:
+      BOOKING_BACKEND: postgres
+      BOOKING_POSTGRES_DSN: postgres://booking:booking@postgres:5432/booking?sslmode=disable
+    ports:
+      - "9090:9090"
+      - "2112:2112"
+    depends_on:
+      postgres:
+        condition: service_healthy
