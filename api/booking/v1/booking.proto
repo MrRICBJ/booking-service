@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package booking.v1;
+
+option go_package = "github.com/MrRICBJ/booking-service/gen/booking/v1;bookingv1";
+
+// BookingService reserves rooms for time intervals while guaranteeing that two
+// bookings can never overlap on the same room.
+//
+// Every mutating RPC carries an idempotency_key: retrying with the same key
+// replays the original result instead of acting twice.
+service BookingService {
+  rpc CreateRoom(CreateRoomRequest) returns (CreateRoomResponse);
+  rpc Hold(HoldRequest) returns (HoldResponse);
+  rpc Confirm(ConfirmRequest) returns (ConfirmResponse);
+  rpc Cancel(CancelRequest) returns (CancelResponse);
+  rpc GetBooking(GetBookingRequest) returns (GetBookingResponse);
+}
+
+enum BookingStatus {
+  BOOKING_STATUS_UNSPECIFIED = 0;
+  BOOKING_STATUS_HELD = 1;
+  BOOKING_STATUS_CONFIRMED = 2;
+  BOOKING_STATUS_CANCELLED = 3;
+  BOOKING_STATUS_EXPIRED = 4;
+}
+
+message Room {
+  string id = 1;
+  string name = 2;
+}
+
+// Interval is a half-open time range [start, end), both in RFC 3339.
+message Interval {
+  string start = 1;
+  string end = 2;
+}
+
+message Booking {
+  string id = 1;
+  string room_id = 2;
+  Interval interval = 3;
+  BookingStatus status = 4;
+  string hold_expires_at = 5; // RFC 3339; meaningful only while HELD
+  // version is bumped on every write; used for optimistic concurrency.
+  int64 version = 6;
+}
+
+message CreateRoomRequest {
+  string name = 1;
+}
+message CreateRoomResponse {
+  Room room = 1;
+}
+
+message HoldRequest {
+  string idempotency_key = 1;
+  string room_id = 2;
+  Interval interval = 3;
+  int64 ttl_seconds = 4;
+}
+message HoldResponse {
+  Booking booking = 1;
+}
+
+message ConfirmRequest {
+  string idempotency_key = 1;
+  string booking_id = 2;
+}
+message ConfirmResponse {
+  Booking booking = 1;
+}
+
+message CancelRequest {
+  string idempotency_key = 1;
+  string booking_id = 2;
+}
+message CancelResponse {
+  Booking booking = 1;
+}
+
+message GetBookingRequest {
+  string booking_id = 1;
+}
+message GetBookingResponse {
+  Booking booking = 1;
+}
